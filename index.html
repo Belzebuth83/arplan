@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARPlan 3D — Gratuit</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f5;height:100dvh;display:flex;flex-direction:column}
+#app{display:flex;flex-direction:column;flex:1;overflow:hidden;background:#f5f5f5}
+#toolbar{display:flex;align-items:center;gap:5px;padding:7px 10px;background:#fff;border-bottom:1px solid #e5e5e5;flex-wrap:wrap}
+.tbtn{display:flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid #ccc;border-radius:6px;background:transparent;color:#222;cursor:pointer;font-size:12px;white-space:nowrap;transition:background .12s}
+.tbtn:hover{background:#f0f0f0}
+.tbtn.active{background:#e8f0fb;border-color:#4a86e8;color:#1a5cb8}
+.tbtn i{font-size:14px}
+.sep{width:1px;height:22px;background:#ddd;margin:0 2px;flex-shrink:0}
+#view-tabs{display:flex;border-bottom:1px solid #e5e5e5;background:#fff}
+.vtab{padding:7px 18px;font-size:13px;cursor:pointer;border:none;border-bottom:2px solid transparent;color:#888;background:transparent}
+.vtab.active{color:#1a5cb8;border-bottom-color:#4a86e8}
+#main{flex:1;position:relative;overflow:hidden}
+#canvas{display:block;cursor:crosshair}
+#ar-layer{position:absolute;inset:0;display:none;flex-direction:column}
+#ar-video{width:100%;height:100%;object-fit:cover;display:block}
+#ar-canvas{position:absolute;inset:0;width:100%;height:100%}
+#ar-controls{position:absolute;bottom:0;left:0;right:0;padding:10px;display:flex;flex-direction:column;gap:8px}
+#ar-toolbar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.ar-btn{display:flex;align-items:center;gap:5px;padding:8px 14px;border-radius:20px;border:none;font-size:12px;font-weight:500;cursor:pointer;background:rgba(0,0,0,0.55);color:#fff}
+.ar-btn.active-ar{background:rgba(24,95,165,0.8)}
+.ar-btn i{font-size:14px}
+#ar-status{text-align:center;font-size:12px;color:rgba(255,255,255,0.75);pointer-events:none}
+#ar-hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#ar-measures-panel{background:rgba(0,0,0,0.5);border-radius:10px;padding:8px 12px;min-width:140px}
+#ar-measures-panel h4{font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:6px;font-weight:500}
+.ar-m-item{font-size:12px;color:#fff;margin:2px 0}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;width:40px;height:40px}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(55,138,221,0.9)}
+#crosshair::before{width:2px;height:40px;left:50%;top:0;transform:translateX(-50%)}
+#crosshair::after{width:40px;height:2px;top:50%;left:0;transform:translateY(-50%)}
+#ar-dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:#378ADD;pointer-events:none}
+#no-cam{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#111;color:#fff;padding:24px;text-align:center}
+#no-cam i{font-size:40px;opacity:0.4}
+#no-cam p{font-size:13px;color:rgba(255,255,255,0.6);line-height:1.6}
+#ar-calibration{background:rgba(0,0,0,0.5);border-radius:10px;padding:8px 12px;color:#fff;font-size:12px;min-width:120px;pointer-events:all}
+#ar-calibration label{display:block;color:rgba(255,255,255,0.6);margin-bottom:4px;font-size:11px}
+#ar-calibration input{width:100%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:#fff;padding:3px 6px;font-size:12px}
+#ar-len-live{position:absolute;top:50%;left:calc(50% + 26px);font-size:12px;font-weight:600;color:#EF9F27;pointer-events:none;background:rgba(0,0,0,0.55);padding:2px 8px;border-radius:10px;transform:translateY(-50%);display:none}
+#ar-snap-indicator{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border:2px solid #5DCAA5;border-radius:50%;display:none;pointer-events:none}
+#info-panel{position:absolute;top:10px;right:10px;background:#fff;border:1px solid #e5e5e5;border-radius:10px;padding:10px 14px;min-width:170px;max-height:380px;overflow-y:auto;font-size:12px}
+#info-panel h3{font-size:12px;font-weight:600;color:#333;margin-bottom:8px}
+.m-item{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f0f0f0;gap:8px}
+.m-item:last-child{border:none}
+.m-label{color:#888}
+.m-value{font-weight:600;color:#1a5cb8}
+#total-area{margin-top:8px;display:none}
+#status{display:flex;gap:12px;padding:4px 10px;background:#fff;border-top:1px solid #e5e5e5;font-size:11px;color:#888;align-items:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <button class="tbtn active" id="tool-line" onclick="setTool('line')"><i class="ti ti-line-dashed"></i> Mur</button>
+    <button class="tbtn" id="tool-measure" onclick="setTool('measure')"><i class="ti ti-ruler-measure"></i> Mesure</button>
+    <button class="tbtn" id="tool-room" onclick="setTool('room')"><i class="ti ti-square"></i> Pièce</button>
+    <button class="tbtn" id="tool-door" onclick="setTool('door')"><i class="ti ti-door"></i> Porte</button>
+    <button class="tbtn" id="tool-select" onclick="setTool('select')"><i class="ti ti-cursor-arrow"></i> Sélect.</button>
+    <div class="sep"></div>
+    <button class="tbtn" onclick="toggleGrid()"><i class="ti ti-grid-dots"></i> Grille</button>
+    <button class="tbtn" onclick="undoLast()"><i class="ti ti-arrow-back"></i> Annuler</button>
+    <button class="tbtn" onclick="clearAll()"><i class="ti ti-trash"></i> Effacer</button>
+    <button class="tbtn" onclick="exportImg()"><i class="ti ti-download"></i> Export PNG</button>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:5px">
+      <label style="font-size:11px;color:#888">1px =</label>
+      <input id="scale-in" type="number" value="5" min="1" max="200" style="width:44px;padding:3px 6px;border:1px solid #ccc;border-radius:6px;font-size:11px" onchange="scale=parseFloat(this.value)||5;draw2d()">
+      <select id="unit-sel" style="padding:3px 6px;border:1px solid #ccc;border-radius:6px;font-size:11px" onchange="unit=this.value;draw2d()">
+        <option value="cm">cm</option><option value="m" selected>m</option><option value="ft">ft</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="view-tabs">
+    <button class="vtab active" onclick="switchTab('2d',this)">Plan 2D</button>
+    <button class="vtab" onclick="switchTab('ar',this)"><i class="ti ti-camera" style="margin-right:4px;font-size:13px"></i>Réalité augmentée</button>
+    <button class="vtab" onclick="switchTab('3d',this)">Vue 3D</button>
+  </div>
+
+  <div id="main">
+    <canvas id="canvas"></canvas>
+
+    <div id="ar-layer">
+      <video id="ar-video" autoplay playsinline muted></video>
+      <canvas id="ar-canvas"></canvas>
+      <div id="no-cam" style="display:none">
+        <i class="ti ti-camera-off"></i>
+        <p>Accès à la caméra refusé ou indisponible.<br>Autorisez l'accès dans les réglages de votre navigateur.</p>
+        <button class="tbtn" onclick="startAR()" style="margin-top:8px"><i class="ti ti-refresh"></i> Réessayer</button>
+      </div>
+      <div id="crosshair"></div>
+      <div id="ar-dot"></div>
+      <div id="ar-snap-indicator"></div>
+      <div id="ar-len-live"></div>
+      <div id="ar-hud">
+        <div id="ar-measures-panel">
+          <h4>Mesures AR</h4>
+          <div id="ar-mlist"><span style="font-size:11px;color:rgba(255,255,255,0.4)">Aucune</span></div>
+        </div>
+        <div id="ar-calibration">
+          <label>Echelle AR (cm/px)</label>
+          <input type="number" id="ar-scale" value="1" min="0.1" max="50" step="0.1" onchange="arScale=parseFloat(this.value)||1">
+        </div>
+      </div>
+      <div id="ar-controls">
+        <div id="ar-status">Appuyez sur "Placer point" pour commencer</div>
+        <div id="ar-toolbar">
+          <button class="ar-btn" onclick="arPlacePoint()"><i class="ti ti-map-pin"></i> Placer point</button>
+          <button class="ar-btn active-ar" id="ar-btn-measure" onclick="arSetMode('measure')"><i class="ti ti-ruler-measure"></i> Mesurer</button>
+          <button class="ar-btn" id="ar-btn-wall" onclick="arSetMode('wall')"><i class="ti ti-line-dashed"></i> Tracer mur</button>
+          <button class="ar-btn" onclick="arUndo()"><i class="ti ti-arrow-back"></i> Annuler</button>
+          <button class="ar-btn" onclick="arClear()"><i class="ti ti-trash"></i> Effacer AR</button>
+          <button class="ar-btn" onclick="arExport()"><i class="ti ti-download"></i> → Plan 2D</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="info-panel">
+      <h3><i class="ti ti-list-details" style="margin-right:4px"></i>Mesures</h3>
+      <div id="measures-list"><p style="color:#aaa">Aucune mesure</p></div>
+      <div id="total-area">
+        <div style="font-size:11px;color:#aaa;margin-bottom:2px">Surface totale</div>
+        <div style="font-size:16px;font-weight:600;color:#1a5cb8" id="area-val">0 m²</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="status">
+    <span id="coords">x: 0, y: 0</span>
+    <span id="cur-len"></span>
+    <span id="snap-lbl"></span>
+    <span style="margin-left:auto;color:#bbb">Molette=zoom · Alt+drag=déplacer · Ctrl+Z=annuler · Double-clic=terminer</span>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const mainDiv=document.getElementById('main');
+let tool='line',scale=5,unit='m',showGrid=true;
+let walls=[],measures=[],rooms=[],elements=[];
+let drawing=false,pts=[],mousePos={x:0,y:0},snapPt=null;
+let camOff={x:0,y:0},camSc=1,isPan=false,panStart={x:0,y:0};
+let history=[],selType='',selIdx=-1;
+let currentTab='2d';
+
+function resize2d(){const r=mainDiv.getBoundingClientRect();canvas.width=r.width;canvas.height=r.height;draw2d()}
+new ResizeObserver(()=>{if(currentTab==='2d')resize2d()}).observe(mainDiv);
+
+function w2s(x,y){return{x:x*camSc+camOff.x,y:y*camSc+camOff.y}}
+function s2w(x,y){return{x:(x-camOff.x)/camSc,y:(y-camOff.y)/camSc}}
+function snapGrid(x,y){const g=20;return{x:Math.round(x/g)*g,y:Math.round(y/g)*g}}
+function snapPtNear(sx,sy){
+  const all=[];
+  walls.forEach(w=>{all.push(w[0],w[1])});
+  rooms.forEach(r=>r.pts.forEach(p=>all.push(p)));
+  for(const p of all){const s=w2s(p.x,p.y);if(Math.hypot(sx-s.x,sy-s.y)<12)return p}
+  return null;
+}
+function fmtLen(px){const v=px*scale;if(unit==='m')return(v/100).toFixed(2)+' m';if(unit==='cm')return v.toFixed(0)+' cm';if(unit==='ft')return(v/30.48).toFixed(2)+' ft';return v.toFixed(0)}
+function fmtArea(px2){const v=px2*scale*scale;if(unit==='m')return(v/10000).toFixed(2)+' m²';if(unit==='cm')return v.toFixed(0)+' cm²';if(unit==='ft')return(v/929).toFixed(2)+' ft²';return v.toFixed(0)}
+function polyArea(pp){let a=0;for(let i=0;i<pp.length;i++){const j=(i+1)%pp.length;a+=pp[i].x*pp[j].y-pp[j].x*pp[i].y}return Math.abs(a/2)}
+
+function drawGrid2d(){
+  if(!showGrid)return;
+  const g=20*camSc;ctx.strokeStyle='rgba(0,0,0,0.05)';ctx.lineWidth=0.5;
+  const ox=((camOff.x%g)+g)%g,oy=((camOff.y%g)+g)%g;
+  for(let x=ox;x<canvas.width;x+=g){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=oy;y<canvas.height;y+=g){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+  const mg=100*camSc,mox=((camOff.x%mg)+mg)%mg,moy=((camOff.y%mg)+mg)%mg;
+  ctx.strokeStyle='rgba(0,0,0,0.1)';
+  for(let x=mox;x<canvas.width;x+=mg){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=moy;y<canvas.height;y+=mg){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+}
+function drawWall2d(a,b,sel){
+  const sa=w2s(a.x,a.y),sb=w2s(b.x,b.y);
+  const ww=8*camSc,dx=sb.x-sa.x,dy=sb.y-sa.y,len=Math.hypot(dx,dy);
+  if(!len)return;
+  const nx=-dy/len*ww/2,ny=dx/len*ww/2;
+  ctx.beginPath();ctx.moveTo(sa.x+nx,sa.y+ny);ctx.lineTo(sb.x+nx,sb.y+ny);ctx.lineTo(sb.x-nx,sb.y-ny);ctx.lineTo(sa.x-nx,sa.y-ny);ctx.closePath();
+  ctx.fillStyle='rgba(160,160,160,0.7)';ctx.fill();
+  ctx.strokeStyle=sel?'#4a86e8':'rgba(80,80,80,0.9)';ctx.lineWidth=sel?2:1;ctx.stroke();
+  const mx=(sa.x+sb.x)/2,my=(sa.y+sb.y)/2,angle=Math.atan2(sb.y-sa.y,sb.x-sa.x);
+  ctx.save();ctx.translate(mx,my);ctx.rotate(angle);
+  ctx.font=`${Math.max(10,11*camSc)}px system-ui,sans-serif`;ctx.fillStyle='#333';ctx.textAlign='center';ctx.textBaseline='bottom';
+  ctx.fillText(fmtLen(Math.hypot(b.x-a.x,b.y-a.y)),0,-ww/2-2*camSc);ctx.restore();
+}
+function drawRoom2d(room,sel){
+  if(room.pts.length<3)return;
+  ctx.beginPath();const s0=w2s(room.pts[0].x,room.pts[0].y);ctx.moveTo(s0.x,s0.y);
+  room.pts.forEach(p=>{const s=w2s(p.x,p.y);ctx.lineTo(s.x,s.y)});ctx.closePath();
+  ctx.fillStyle=sel?'rgba(74,134,232,0.1)':'rgba(29,158,117,0.1)';ctx.fill();
+  ctx.strokeStyle=sel?'#4a86e8':'#1D9E75';ctx.lineWidth=1.5;ctx.stroke();
+  const cx2=room.pts.reduce((s,p)=>s+p.x,0)/room.pts.length;
+  const cy2=room.pts.reduce((s,p)=>s+p.y,0)/room.pts.length;
+  const sc=w2s(cx2,cy2);
+  ctx.font=`600 ${Math.max(11,12*camSc)}px system-ui,sans-serif`;ctx.fillStyle='#0F6E56';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(fmtArea(polyArea(room.pts)),sc.x,sc.y);
+}
+function drawMeasure2d(m,sel){
+  const sa=w2s(m.a.x,m.a.y),sb=w2s(m.b.x,m.b.y);
+  const c=sel?'#4a86e8':'#EF9F27';
+  ctx.strokeStyle=c;ctx.lineWidth=1;ctx.setLineDash([5,3]);
+  ctx.beginPath();ctx.moveTo(sa.x,sa.y);ctx.lineTo(sb.x,sb.y);ctx.stroke();ctx.setLineDash([]);
+  [sa,sb].forEach(s=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(s.x,s.y,3,0,Math.PI*2);ctx.fill()});
+  const mx=(sa.x+sb.x)/2,my=(sa.y+sb.y)/2,angle=Math.atan2(sb.y-sa.y,sb.x-sa.x);
+  ctx.save();ctx.translate(mx,my);ctx.rotate(angle);
+  ctx.fillStyle='rgba(255,255,255,0.85)';ctx.fillRect(-26,-15,52,18);
+  ctx.font=`600 ${Math.max(10,11*camSc)}px system-ui,sans-serif`;ctx.fillStyle=c;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(fmtLen(Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y)),-1,-14);ctx.restore();
+}
+function drawElement2d(el,sel){
+  const s=w2s(el.pos.x,el.pos.y),sz=12*camSc;
+  ctx.save();ctx.translate(s.x,s.y);
+  ctx.strokeStyle=sel?'#4a86e8':'#888';ctx.lineWidth=1.5;ctx.fillStyle='#fff';
+  ctx.fillRect(-sz,-sz/3,sz*2,sz/1.5);ctx.strokeRect(-sz,-sz/3,sz*2,sz/1.5);
+  if(el.type==='door'){ctx.beginPath();ctx.arc(-sz,-sz/3,sz*2,0,Math.PI/2);ctx.strokeStyle='#1D9E75';ctx.stroke()}
+  ctx.restore();
+}
+function draw2d(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawGrid2d();
+  rooms.forEach((r,i)=>drawRoom2d(r,selType==='room'&&selIdx===i));
+  walls.forEach((w,i)=>drawWall2d(w[0],w[1],selType==='wall'&&selIdx===i));
+  elements.forEach((e,i)=>drawElement2d(e,selType==='el'&&selIdx===i));
+  measures.forEach((m,i)=>drawMeasure2d(m,selType==='meas'&&selIdx===i));
+  if(drawing&&pts.length>0){
+    const cur=snapPt||mousePos,last=pts[pts.length-1];
+    const sa=w2s(last.x,last.y),sb=w2s(cur.x,cur.y);
+    ctx.strokeStyle=tool==='measure'?'#EF9F27':'#4a86e8';ctx.lineWidth=tool==='measure'?1.5:2;
+    if(tool==='measure')ctx.setLineDash([5,3]);
+    ctx.beginPath();ctx.moveTo(sa.x,sa.y);ctx.lineTo(sb.x,sb.y);ctx.stroke();ctx.setLineDash([]);
+    if(tool==='room'&&pts.length>1){
+      ctx.beginPath();const s0=w2s(pts[0].x,pts[0].y);ctx.moveTo(s0.x,s0.y);
+      pts.forEach(p=>{const s=w2s(p.x,p.y);ctx.lineTo(s.x,s.y)});ctx.lineTo(sb.x,sb.y);
+      ctx.strokeStyle='#1D9E75';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='rgba(29,158,117,0.07)';ctx.fill();
+    }
+    pts.forEach(p=>{const s=w2s(p.x,p.y);ctx.fillStyle='#4a86e8';ctx.beginPath();ctx.arc(s.x,s.y,4,0,Math.PI*2);ctx.fill()});
+    document.getElementById('cur-len').textContent='↔ '+fmtLen(Math.hypot(cur.x-last.x,cur.y-last.y));
+  }
+  if(snapPt){const s=w2s(snapPt.x,snapPt.y);ctx.strokeStyle='#5DCAA5';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke()}
+  updateMeasurePanel();
+}
+function updateMeasurePanel(){
+  const list=document.getElementById('measures-list');
+  const items=[
+    ...walls.map((w,i)=>({label:'Mur '+(i+1),val:fmtLen(Math.hypot(w[1].x-w[0].x,w[1].y-w[0].y))})),
+    ...measures.map((m,i)=>({label:'Mesure '+(i+1),val:fmtLen(Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y))}))
+  ];
+  list.innerHTML=items.length?items.map(it=>`<div class="m-item"><span class="m-label">${it.label}</span><span class="m-value">${it.val}</span></div>`).join(''):'<p style="color:#aaa">Aucune mesure</p>';
+  const ta=document.getElementById('total-area');
+  if(rooms.length>0){document.getElementById('area-val').textContent=fmtArea(rooms.reduce((s,r)=>s+polyArea(r.pts),0));ta.style.display=''}else ta.style.display='none';
+}
+canvas.addEventListener('mousemove',e=>{
+  const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+  if(isPan){camOff.x+=sx-panStart.x;camOff.y+=sy-panStart.y;panStart={x:sx,y:sy};draw2d();return}
+  const wr=s2w(sx,sy),gs=snapGrid(wr.x,wr.y);
+  snapPt=snapPtNear(sx,sy);mousePos=snapPt||gs;
+  document.getElementById('coords').textContent=`x:${Math.round(mousePos.x)} y:${Math.round(mousePos.y)}`;
+  document.getElementById('snap-lbl').textContent=snapPt?'● accrochage':'';draw2d();
+});
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+  const f=e.deltaY>0?0.9:1.1,wb=s2w(sx,sy);camSc=Math.max(0.15,Math.min(6,camSc*f));
+  const wa=s2w(sx,sy);camOff.x+=(wa.x-wb.x)*camSc;camOff.y+=(wa.y-wb.y)*camSc;draw2d();
+},{passive:false});
+canvas.addEventListener('mousedown',e=>{
+  if(e.button===1||(e.button===0&&e.altKey)){isPan=true;const r=canvas.getBoundingClientRect();panStart={x:e.clientX-r.left,y:e.clientY-r.top};return}
+  if(e.button!==0)return;
+  const pt={...mousePos};
+  if(tool==='select'){handleSel();return}
+  if(tool==='door'){saveHist();elements.push({type:'door',pos:pt});draw2d();return}
+  if(!drawing){drawing=true;pts=[pt]}else pts.push(pt);
+  if(tool==='line'&&pts.length===2){saveHist();walls.push([{...pts[0]},{...pts[1]}]);pts=[{...pt}];draw2d()}
+  if(tool==='measure'&&pts.length===2){saveHist();measures.push({a:{...pts[0]},b:{...pts[1]}});pts=[{...pt}];draw2d()}
+});
+canvas.addEventListener('dblclick',()=>{
+  if(tool==='room'&&pts.length>2){saveHist();rooms.push({pts:[...pts],name:'Pièce '+(rooms.length+1)});drawing=false;pts=[];draw2d()}
+  else{drawing=false;pts=[];document.getElementById('cur-len').textContent='';draw2d()}
+});
+canvas.addEventListener('mouseup',e=>{if(e.button===1||e.altKey)isPan=false});
+canvas.addEventListener('mouseleave',()=>{isPan=false});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){drawing=false;pts=[];draw2d()}
+  if((e.key==='Backspace'||e.key==='Delete')&&pts.length>1){pts.pop();draw2d()}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z')undoLast();
+});
+function handleSel(){
+  selType='';selIdx=-1;
+  for(let i=walls.length-1;i>=0;i--){if(distSeg(mousePos,walls[i][0],walls[i][1])<10){selType='wall';selIdx=i;draw2d();return}}
+  for(let i=measures.length-1;i>=0;i--){if(distSeg(mousePos,measures[i].a,measures[i].b)<10){selType='meas';selIdx=i;draw2d();return}}
+  draw2d();
+}
+function distSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;if(!l2)return Math.hypot(p.x-a.x,p.y-a.y);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l2));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function saveHist(){history.push({walls:JSON.parse(JSON.stringify(walls)),rooms:JSON.parse(JSON.stringify(rooms)),measures:JSON.parse(JSON.stringify(measures)),elements:JSON.parse(JSON.stringify(elements))})}
+function undoLast(){if(!history.length)return;const s=history.pop();walls=s.walls;rooms=s.rooms;measures=s.measures;elements=s.elements;draw2d()}
+function clearAll(){if(!walls.length&&!rooms.length&&!measures.length&&!elements.length)return;saveHist();walls=[];rooms=[];measures=[];elements=[];drawing=false;pts=[];selType='';selIdx=-1;draw2d()}
+function toggleGrid(){showGrid=!showGrid;draw2d()}
+function setTool(t){tool=t;drawing=false;pts=[];selType='';selIdx=-1;document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('active'));const b=document.getElementById('tool-'+t);if(b)b.classList.add('active');canvas.style.cursor=t==='select'?'default':'crosshair';document.getElementById('cur-len').textContent='';draw2d()}
+function exportImg(){const l=document.createElement('a');l.download='plan.png';l.href=canvas.toDataURL();l.click()}
+
+let arActive=false,arStream=null,arPts=[],arMeasures=[],arWalls=[],arMode='measure',arScale=1,arDrawing=false;
+const arVideo=document.getElementById('ar-video');
+const arCanvas=document.getElementById('ar-canvas');
+const arCtx=arCanvas.getContext('2d');
+
+function switchTab(tab,btn){
+  currentTab=tab;
+  document.querySelectorAll('.vtab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  const plan=document.getElementById('canvas'),arLayer=document.getElementById('ar-layer');
+  if(tab==='2d'){plan.style.display='block';arLayer.style.display='none';resize2d()}
+  else if(tab==='ar'){plan.style.display='none';arLayer.style.display='flex';startAR()}
+  else if(tab==='3d'){plan.style.display='none';arLayer.style.display='none';render3d()}
+}
+async function startAR(){
+  document.getElementById('no-cam').style.display='none';
+  try{
+    if(arStream)arStream.getTracks().forEach(t=>t.stop());
+    arStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    arVideo.srcObject=arStream;await arVideo.play();
+    resizeArCanvas();arActive=true;requestAnimationFrame(arLoop);
+    document.getElementById('ar-status').textContent='Caméra active · Appuyez sur "Placer point" pour commencer';
+  }catch(err){document.getElementById('no-cam').style.display='flex';document.getElementById('ar-status').textContent='Erreur caméra: '+err.message}
+}
+function resizeArCanvas(){const r=mainDiv.getBoundingClientRect();arCanvas.width=r.width;arCanvas.height=r.height}
+function arLoop(){
+  if(!arActive||currentTab!=='ar')return;
+  arCtx.clearRect(0,0,arCanvas.width,arCanvas.height);
+  const cx=arCanvas.width/2,cy=arCanvas.height/2;
+  arWalls.forEach(w=>{arDrawLine(w.a,w.b,'rgba(55,138,221,0.85)',3,false);arDrawLabel({x:(w.a.x+w.b.x)/2,y:(w.a.y+w.b.y)/2},fmtArLen(Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y)*arScale),'#378ADD');arDrawDot(w.a,'#378ADD');arDrawDot(w.b,'#378ADD')});
+  arMeasures.forEach(m=>{arDrawLine(m.a,m.b,'rgba(239,159,39,0.85)',2,true);arDrawLabel({x:(m.a.x+m.b.x)/2,y:(m.a.y+m.b.y)/2},fmtArLen(Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y)*arScale),'#EF9F27');arDrawDot(m.a,'#EF9F27');arDrawDot(m.b,'#EF9F27')});
+  if(arDrawing&&arPts.length>0){
+    const last=arPts[arPts.length-1],cur={x:cx,y:cy};
+    const color=arMode==='measure'?'rgba(239,159,39,0.8)':'rgba(55,138,221,0.8)';
+    arDrawLine(last,cur,color,2,arMode==='measure');
+    const len=Math.hypot(cur.x-last.x,cur.y-last.y)*arScale;
+    const ll=document.getElementById('ar-len-live');ll.style.display='';ll.textContent=fmtArLen(len);
+    arPts.forEach(p=>arDrawDot(p,color));
+  }else document.getElementById('ar-len-live').style.display='none';
+  requestAnimationFrame(arLoop);
+}
+function arDrawLine(a,b,color,lw,dashed){arCtx.strokeStyle=color;arCtx.lineWidth=lw;if(dashed)arCtx.setLineDash([6,4]);else arCtx.setLineDash([]);arCtx.beginPath();arCtx.moveTo(a.x,a.y);arCtx.lineTo(b.x,b.y);arCtx.stroke();arCtx.setLineDash([])}
+function arDrawDot(p,color){arCtx.fillStyle=color;arCtx.strokeStyle='rgba(255,255,255,0.7)';arCtx.lineWidth=2;arCtx.beginPath();arCtx.arc(p.x,p.y,6,0,Math.PI*2);arCtx.fill();arCtx.stroke()}
+function arDrawLabel(p,text,color){arCtx.font='bold 13px system-ui,sans-serif';const m=arCtx.measureText(text);arCtx.fillStyle='rgba(0,0,0,0.55)';arCtx.fillRect(p.x-m.width/2-5,p.y-17,m.width+10,20);arCtx.fillStyle=color;arCtx.textAlign='center';arCtx.textBaseline='middle';arCtx.fillText(text,p.x,p.y-7)}
+function fmtArLen(px){if(unit==='m')return(px/100).toFixed(2)+' m';if(unit==='cm')return px.toFixed(1)+' cm';if(unit==='ft')return(px/30.48).toFixed(2)+' ft';return px.toFixed(1)}
+function arPlacePoint(){
+  const cx=arCanvas.width/2,cy=arCanvas.height/2;
+  const all=[...arPts];arWalls.forEach(w=>{all.push(w.a,w.b)});arMeasures.forEach(m=>{all.push(m.a,m.b)});
+  let snap=null;for(const p of all){if(Math.hypot(cx-p.x,cy-p.y)<24){snap=p;break}}
+  const pt=snap||{x:cx,y:cy};
+  if(!arDrawing){arDrawing=true;arPts=[{...pt}];document.getElementById('ar-status').textContent='Premier point placé · Appuyez à nouveau pour terminer'}
+  else{
+    const last=arPts[arPts.length-1];
+    if(arMode==='measure'){arMeasures.push({a:{...last},b:{...pt}});arDrawing=false;arPts=[];document.getElementById('ar-status').textContent='Mesure ajoutée'}
+    else{arWalls.push({a:{...last},b:{...pt}});arPts=[{...pt}];document.getElementById('ar-status').textContent='Mur tracé · Continuez ou annulez'}
+    updateArPanel();
+  }
+}
+function arSetMode(m){arMode=m;arDrawing=false;arPts=[];document.querySelectorAll('[id^=ar-btn-]').forEach(b=>b.classList.remove('active-ar'));document.getElementById('ar-btn-'+m).classList.add('active-ar')}
+function arUndo(){if(arDrawing&&arPts.length>1){arPts.pop();return}arDrawing=false;arPts=[];if(arMeasures.length)arMeasures.pop();else if(arWalls.length)arWalls.pop();updateArPanel()}
+function arClear(){arMeasures=[];arWalls=[];arDrawing=false;arPts=[];updateArPanel()}
+function updateArPanel(){
+  const list=document.getElementById('ar-mlist');
+  const items=[...arWalls.map((w,i)=>`<div class="ar-m-item">Mur ${i+1}: <b style="color:#85B7EB">${fmtArLen(Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y)*arScale)}</b></div>`),...arMeasures.map((m,i)=>`<div class="ar-m-item">Mesure ${i+1}: <b style="color:#FAC775">${fmtArLen(Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y)*arScale)}</b></div>`)];
+  list.innerHTML=items.length?items.join(''):'<span style="font-size:11px;color:rgba(255,255,255,0.4)">Aucune</span>';
+}
+function arExport(){
+  const off={x:canvas.width/2,y:canvas.height/2},ratio=1/(arScale||1);saveHist();
+  arWalls.forEach(w=>{walls.push([{x:(w.a.x-arCanvas.width/2)*ratio+off.x,y:(w.a.y-arCanvas.height/2)*ratio+off.y},{x:(w.b.x-arCanvas.width/2)*ratio+off.x,y:(w.b.y-arCanvas.height/2)*ratio+off.y}])});
+  arMeasures.forEach(m=>{measures.push({a:{x:(m.a.x-arCanvas.width/2)*ratio+off.x,y:(m.a.y-arCanvas.height/2)*ratio+off.y},b:{x:(m.b.x-arCanvas.width/2)*ratio+off.x,y:(m.b.y-arCanvas.height/2)*ratio+off.y}})});
+  switchTab('2d',document.querySelector('.vtab'));
+}
+function render3d(){
+  const c=document.getElementById('canvas'),r=mainDiv.getBoundingClientRect();
+  c.width=r.width;c.height=r.height;c.style.display='block';
+  const g=c.getContext('2d');g.fillStyle='#1a1a2e';g.fillRect(0,0,c.width,c.height);
+  const cx=c.width/2,cy=c.height*0.6;
+  function iso(x,y,z){return{x:cx+(x-y)*0.7,y:cy+(x+y)*0.35-z*0.8}}
+  rooms.forEach(room=>{if(room.pts.length<3)return;g.beginPath();const s0=iso(room.pts[0].x/4,room.pts[0].y/4,0);g.moveTo(s0.x,s0.y);room.pts.forEach(p=>{const s=iso(p.x/4,p.y/4,0);g.lineTo(s.x,s.y)});g.closePath();g.fillStyle='rgba(29,158,117,0.15)';g.fill();g.strokeStyle='rgba(93,202,165,0.5)';g.lineWidth=1.5;g.stroke()});
+  walls.forEach(w=>{const a=w[0],b=w[1],h=50;const p=[iso(a.x/4,a.y/4,0),iso(b.x/4,b.y/4,0),iso(b.x/4,b.y/4,h),iso(a.x/4,a.y/4,h)];g.beginPath();g.moveTo(p[0].x,p[0].y);p.forEach(pp=>g.lineTo(pp.x,pp.y));g.closePath();g.fillStyle='rgba(130,130,150,0.85)';g.fill();g.strokeStyle='rgba(200,200,230,0.4)';g.lineWidth=1;g.stroke()});
+  g.fillStyle='rgba(255,255,255,0.25)';g.font='12px system-ui,sans-serif';g.textAlign='center';g.fillText('Vue 3D isométrique',cx,c.height-16);
+}
+
+resize2d();
+</script>
+</body>
+</html>
